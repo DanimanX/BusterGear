@@ -1,0 +1,3 @@
+# Hyper Duel (Japan, T-1809G) native SH-2 seed addresses (boot + overlays)
+# Format: 0xADDR (boot 0KERNEL.BIN) or OVERLAY.BIN 0xADDR
+0x06010000

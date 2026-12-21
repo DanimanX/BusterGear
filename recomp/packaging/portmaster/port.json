@@ -1,0 +1,26 @@
+{
+    "version": 3,
+    "name": "bustergear.zip",
+    "items": [
+        "BusterGear.sh",
+        "bustergear/"
+    ],
+    "items_opt": [],
+    "attr": {
+        "title": "Hyper Duel (BusterGear)",
+        "porter": ["DanimanX"],
+        "desc": "Hyper Duel (Sega Saturn, Japan T-1809G — Arcade & Saturn Modes) recompiled to run on Linux handhelds, with save states, audio remaster, and rebinding. Bring your own disc: put the .cue/.bin in ports/bustergear/disc/.",
+        "desc_md": null,
+        "inst": "Put your own Hyper Duel (Japan, T-1809G) disc image (.cue + .bin) in ports/bustergear/disc/. A Saturn BIOS is optional (ports/bustergear/bios/saturn_bios.bin).",
+        "inst_md": null,
+        "genres": ["arcade", "shooter"],
+        "image": {},
+        "rtr": false,
+        "exp": false,
+        "runtime": [],
+        "reqs": [],
+        "arch": ["aarch64"],
+        "store": [],
+        "availability": "full"
+    }
+}

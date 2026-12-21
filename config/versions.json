@@ -1,0 +1,24 @@
+{
+  "_comment": [
+    "Known disc versions of Hyper Duel (Sega Saturn).",
+    "Hashes are of the boot executable as extracted from the ISO (0KERNEL.BIN),",
+    "loaded at 0x06010000 as specified in IP.BIN (0xF0 = 0x06010000).",
+    "They identify a build; they do not contain game data."
+  ],
+  "versions": {
+    "japan": {
+      "label": "Japan (Technosoft, 1996)",
+      "product": "T-1809G",
+      "maker": "SEGA TP    T-18",
+      "area_codes": "J",
+      "release_date": "19961002",
+      "version_field": "V1.001",
+      "iso_name": "0KERNEL.BIN",
+      "load_addr": "0x06010000",
+      "exec_size": 43964,
+      "exec_sha256": "6444aba3fe857361b4587112c0d327adc4d6056aab3d9f20b0350a9f37918764",
+      "exec_crc32": "8839e70a",
+      "ip_sha256": "1d728a7cd830c6b512319598fb63e2b5e121d0d87eaf1b35015b96661002e15b"
+    }
+  }
+}
