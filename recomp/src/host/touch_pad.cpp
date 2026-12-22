@@ -92,7 +92,11 @@ TouchPadEvents TouchPad::handle_event(const SDL_Event& e, int ow, int oh, bool v
 #endif
     if (!is_down && !is_motion && !is_up) return ev;
 
+#ifdef RG_SDL2
+    const int64_t fid = (int64_t)e.tfinger.fingerId;
+#else
     const int64_t fid = (int64_t)e.tfinger.fingerID;
+#endif
     const float nx = e.tfinger.x;
     const float ny = e.tfinger.y;
     const Layout L = compute_layout(ow, oh);
