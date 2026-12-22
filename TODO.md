@@ -1,9 +1,15 @@
 # BusterGear — TODO & Goals
 
-## Active Goals (Next Milestone — v0.0.3)
+## Active Goals (Next Milestone — v0.0.4)
 - Benchmark full 8-stage playthrough (Stages 1–8 bosses in both Saturn Mode and Arcade Mode) on Anbernic RG34XX (H700) and Nintendo Switch (`Turbo Switch Vulkan`).
 - Expand verified Hitachi SHC 5.0r32 `MATCHING` decompilation overrides in `recomp/src/machine/decomp_bridge.c` and annotate `GAME.BIN` stage/boss handlers in `config/game_symbols.txt`.
-- Add boss HP bar telemetry address for Stages 1–8 to display real-time boss HP inside the `THREAT / BOSS` M2 gadget.
+- Add boss HP bar telemetry address for Stages 1–8 to display real-time boss HP inside the `TACTICAL RDR` cockpit gadget.
+
+## Completed in v0.0.3
+- [x] **Bespoke Armored Mecha Cockpit 16:9 Bezel & Live Transformation Blueprints** ([recomp/tools/gen_m2_bezel.py](recomp/tools/gen_m2_bezel.py), [recomp/src/host/bezel.cpp](recomp/src/host/bezel.cpp), [recomp/assets/bezel/bustergear_16x9.jpg](recomp/assets/bezel/bustergear_16x9.jpg)):
+  - Redesigned the 16:9 bezel from scratch exclusively for *Hyper Duel*: brushed gunmetal-titanium bulkhead, diagonal amber/black hazard chevrons, katakana `ハイパーデュエル` wing header, riveted armor seams, reactive hydraulic viewport clamps (cobalt/gold/crimson), and 10 asymmetric numbered cockpit bays (`01`–`10`).
+  - Upgraded the live HUD with an interactive **Fighter Form / Armor Form vector blueprint schematic** tinted to the active pilot's livery (`BG01G` / `BG02G` / `BG03M`), an **8-stage sortie ladder**, datalinked **Tracer Squad** drone nodes, and a live animated **Tactical Radar Scope** with rotating sweep and hostile contact blips.
+  - Regenerated README showcase image and live gameplay/menu GIFs (`assets/bezel_m2_showcase.png`, `assets/recomp_demo.gif`, `assets/recomp_menu.gif`).
 
 ## Completed in v0.0.2
 - [x] **True 60 Hz VDP1 Manual Change Timing & Low-Latency Pipeline (~100 ms / ~6 frames less input lag)** ([recomp/src/machine/vdp1.c](recomp/src/machine/vdp1.c), [recomp/src/machine/vdp2.c](recomp/src/machine/vdp2.c), [recomp/src/host/main.cpp](recomp/src/host/main.cpp)):

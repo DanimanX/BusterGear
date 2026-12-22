@@ -20,7 +20,7 @@
 <div align="center">
   <img src="assets/recomp_demo.gif" alt="BusterGear recomp: Hyper Duel Stage 1 combat with live Fighter/Armor transformation and M2 ShotTriggers functional gadget bezel" width="720" />
 
-  <sub>The native recomp (<a href="recomp/"><code>recomp/</code></a>) running Stage 1 ("Space Fleet") in real time with the <strong>M2 ShotTriggers-style 16:9 functional gadget bezel</strong>: Mission/Stage &amp; Saturn/Arcade mode indicator, Buster Gear Fighter/Armor Form cards, Pilot/Unit selector (Keith Spader / Lisa Rowland / Dr. B. Lloyd), Tracer Squad support bays, Unit Stock &amp; Credits, 9-digit Score + Sparkline, Buster Gauge reactor, Threat/Boss Alert banner, and live 8-way Arcade Stick + Saturn 6-button Input Monitor react every frame to Saturn Work RAM and controller input.</sub>
+  <sub>The native recomp (<a href="recomp/"><code>recomp/</code></a>) running Stage 1 ("Space Fleet") in real time with the <strong>bespoke Armored Mecha Cockpit 16:9 gadget bezel</strong>: Sortie &amp; 8-stage ladder, live Buster Gear Fighter/Armor vector blueprints, Pilot/Unit hangar tabs (Keith Spader / Lisa Rowland / Dr. B. Lloyd), Tracer Squad drone link, Hangar Stock &amp; Credits, 9-digit Flight Score + Oscilloscope, Buster Core reactor, animated Tactical Radar / Boss Klaxon, and Control Deck (8-way Flight Stick + Saturn 6-button) react every frame to Saturn Work RAM and controller input.</sub>
 
   <br/><br/>
 
@@ -92,30 +92,32 @@ Verifier: 11 byte-identical · 135 need review (DIFFERS) · 0 errors.
 |---|---|---|---|
 | `japan` | Technosoft, 1996 (`T-1809G`, `V1.001`) | `0KERNEL.BIN` (`crc32 8839e70a`, `6444aba3…`) | `0x06010000` |
 
-## Functional 16:9 M2 ShotTriggers-Style Gadget Bezel
+## Bespoke Armored Mecha Cockpit 16:9 Bezel
 
 <p align="center">
-  <img src="assets/bezel_m2_showcase.png" alt="BusterGear M2 ShotTriggers functional 16:9 gadget bezel during Stage 1 Armor Form combat" width="820" />
+  <img src="assets/bezel_m2_showcase.png" alt="BusterGear bespoke Armored Mecha Cockpit 16:9 bezel during live Stage 1 combat" width="820" />
 </p>
 
 `recomp/assets/bezel/bustergear_16x9.jpg` + `bustergear_16x9.ini` (procedurally generated
 at 2× supersampling by [`recomp/tools/gen_m2_bezel.py`](recomp/tools/gen_m2_bezel.py))
-frames the pure 4:3 Saturn viewport (`1440×1080` inside `1920×1080`) in a matte dark
-industrial chassis with **10 modular live gadgets** inspired by **M2 ShotTriggers**
-ports (`recomp/src/host/bezel.cpp`, `recomp/src/host/telemetry.h`):
+frames the pure 4:3 Saturn viewport (`1440×1080` inside `1920×1080`) in a **gunmetal-titanium
+mecha cockpit bulkhead** with diagonal hazard chevrons, reactive hydraulic viewport clamps
+(cobalt in Fighter Form, gold in Armor Form, crimson during Boss Alert), katakana `ハイパーデュエル`
+stencils, and **10 asymmetric cockpit telemetry bays** (`recomp/src/host/bezel.cpp`,
+`recomp/src/host/telemetry.h`):
 
-| Wing | Gadget | Live RAM / Input Signal | Behavior |
+| Wing | Bay | Live RAM / Input Signal | Behavior |
 |---|---|---|---|
-| **Left** | **MISSION** | `0x060C9474` / `0x060C94B0` / `0x060C929E` | Displays `STAGE 01..08`, stage codename, `LIVE`/`IDLE` badge, `SATURN`/`ARCADE` mode tag, mission clock `MM:SS`, `BOSS` indicator, and stage progress rail |
-| **Left** | **BUSTER GEAR** | `0x060C293E` / `0x060C932C` | Live transformation cards for `FIGHTER FORM` (`FTR`) and `ARMOR FORM` (`ARM`) with flash-on-transform, `MAIN CANNON`, and `BUSTER WAVE` readiness |
-| **Left** | **PILOT / UNIT** | `0x060C92AC` (Active Pilot) | Highlights the selected Buster Gear unit: `BG01 KEITH SPADER` (cobalt), `BG02 LISA ROWLAND` (crimson), or `BG03 DR.B LLOYD` (gold) |
-| **Left** | **TRACER SQUAD** | `0x060C932C` (Support Charge) | Tracks 3 tactical support bays (`GNR`, `FTR`, `BST`), glowing emerald during charge and gold at `MAX BUSTER!` |
-| **Left** | **UNIT STOCK** | `0x060C9328` / `0x060C92E8` | Reserve unit counter (`xN`), 5 vector Buster Gear silhouettes, live `CREDITS` count, and 10-segment `INTEGRITY` bar (`NOMINAL` / `CAUTION` / `CRITICAL!`) |
-| **Right** | **SCORE / RATE** | `0x060C9308` / `0x060C9310` | 9-digit tabular live 1P score, WRAM Hi-Score, real-time `SCORE RATE` (`/S`), and 32-bar rolling sparkline graph |
-| **Right** | **BUSTER GAUGE** | `0x060C932C` (Special Gauge) | `STANDBY` / `CHARGING` / `MAX BUSTER!` badge, percentage readout, 16-segment color-graded reactor bar, and `CHARGE TIER` |
-| **Right** | **THREAT / BOSS** | `0x060C94B0` / Critical State | Animated yellow/black hazard-striped `BOSS ALERT` / `CRITICAL!` M2 warning banner + 12-segment `THREAT INDEX` meter |
-| **Right** | **INPUT MONITOR** | Live Saturn Pad Word | Signature M2 8-way arcade stick (moving ball-top knob + directional LEDs) + Sega Saturn 6-button (`X Y Z` / `A B C` + `L`, `R`, `ST`) real-time display |
-| **Right** | **SYSTEM** | Live Host State | `RAM FEED` lock status, `4:3 60HZ` video, `44.1K PI` adaptive audio, live `FRAME` counter, and activity strip |
+| **Left** | **01 SORTIE** | `0x060C9474` / `0x060C94B0` / `0x060C929E` | Displays `STG 01..08`, stage codename, `LIVE`/`IDLE` lamp, mission clock `MM:SS`, 8-stage sortie ladder, `SATURN`/`ARCADE`/`BOSS` badge, and progress rail |
+| **Left** | **02 BUSTER GEAR** | `0x060C293E` / `0x060C932C` | Interactive `FTR:JET` / `ARM:MECH` transformation bay with live vector **Fighter Jet** &amp; **Bipedal Armor Mecha** blueprints tinted to the active pilot's livery, plus `MAIN CANNON` and `BUSTER WAVE` status cards |
+| **Left** | **03 PILOT / UNIT** | `0x060C92AC` (Active Pilot) | Highlights the selected Buster Gear unit: `BG01G KEITH SPADER` (cobalt), `BG02G LISA ROWLAND` (crimson), or `BG03M DR.B LLOYD` (gold) |
+| **Left** | **04 TRACER SQUAD** | `0x060C932C` (Support Charge) | Tracks 3 datalinked drone bays (`GNR`, `FTR`, `BST`), glowing emerald during charge and gold at `MAX BUSTER!` |
+| **Left** | **05 HANGAR STOCK** | `0x060C9328` / `0x060C92E8` | Reserve unit counter (`xN`), 5 vector Buster Gear silhouettes in recessed stalls, 10-segment `INTEGRITY` bar (`NOMINAL` / `CAUTION` / `CRITICAL!`), and live `CREDITS` |
+| **Right** | **06 FLIGHT SCORE** | `0x060C9308` / `0x060C9310` | 9-digit VFD-style live 1P score, WRAM Hi-Score, real-time `SCORE RATE` (`/S`), and 32-bar tactical oscilloscope sparkline |
+| **Right** | **07 BUSTER CORE** | `0x060C932C` (Special Gauge) | `STANDBY` / `CHARGING` / `MAX BUSTER!` badge, percentage readout, 16-segment color-graded plasma reactor bar, and `CORE OUTPUT` tier |
+| **Right** | **08 TACTICAL RDR** | `0x060C94B0` / Critical State | Live animated tactical radar scope with rotating sweep &amp; hostile contact blips; switches to flashing hazard-striped `BOSS ALERT` / `CRITICAL!` klaxon |
+| **Right** | **09 CONTROL DECK** | Live Saturn Pad Word | Cockpit 8-way flight-stick gate (moving ball-top knob + amber thruster LEDs) + angled Sega Saturn 6-button (`X Y Z` / `A B C` + `L`, `R`, `ST`) deck |
+| **Right** | **10 SYSTEM BUS** | Live Host State | `RAM FEED` lock status, `4:3 60HZ` video, `44.1K PI` adaptive audio, live `FRAME` counter, and dual-tone activity equalizer |
 
 Automatically hides on 4:3 / 3:2 displays (`aspect < 1.48`) and scales cleanly from 720p handhelds (Nintendo Switch) to 1080p/4K desktop monitors.
 
