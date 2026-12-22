@@ -1,9 +1,18 @@
 # BusterGear — TODO & Goals
 
-## Active Goals (Next Milestone — v0.0.4)
-- Benchmark full 8-stage playthrough (Stages 1–8 bosses in both Saturn Mode and Arcade Mode) on Anbernic RG34XX (H700) and Nintendo Switch (`Turbo Switch Vulkan`).
+## Active Goals (Next Milestone — v0.0.5)
 - Expand verified Hitachi SHC 5.0r32 `MATCHING` decompilation overrides in `recomp/src/machine/decomp_bridge.c` and annotate `GAME.BIN` stage/boss handlers in `config/game_symbols.txt`.
 - Add boss HP bar telemetry address for Stages 1–8 to display real-time boss HP inside the `TACTICAL RDR` cockpit gadget.
+- Benchmark full 8-stage playthrough (Stages 1–8 bosses in both Saturn Mode and Arcade Mode) on Anbernic RG34XX (H700) and Nintendo Switch (`Turbo Switch Vulkan`).
+
+## Completed in v0.0.4
+- [x] **SCSP `KYONEX`/`KYONB` Edge-Triggered Key-On Fix** ([recomp/src/machine/scsp.c](recomp/src/machine/scsp.c), [recomp/src/machine/saturn.h](recomp/src/machine/saturn.h), [recomp/src/machine/savestate.c](recomp/src/machine/savestate.c)):
+  - Added per-slot `keyed` latch matching real Yamaha YMF292-F hardware so finished one-shot PCM slots (`LPCTL = 0` with `KYONB = 1` held by `SDDRVS.TSK`, such as the powerup SFX) are never spuriously re-triggered when other slots pulse `KYONEX`.
+  - Fixed 32-bit `pos` wrap overflow for `LEA = 0xFFFF` streaming slots (opening Cinepak audio), added `SDIR` direct-output bypass, masked low-byte `TIMA..TIMC` counter reloads, and preserved backwards compatibility with existing `.bgs` save states.
+- [x] **Zero-Bleed CD-DA Transitions & Tighter Ring Buffering** ([recomp/src/machine/cdblock.c](recomp/src/machine/cdblock.c), [recomp/src/disc/disc.c](recomp/src/disc/disc.c), [recomp/src/host/main.cpp](recomp/src/host/main.cpp)):
+  - Flushed stale `cdda_ring` samples on explicit `Play` seek (`0x10`), `Seek/Pause` (`0x11`), `Init` (`0x04`), `Open` (`0x05`), `Read File` (`0x74`), and `Abort` (`0x75`), eliminating ~186 ms of previous-track bleed-over across track switches and stops.
+  - Tightened CD-DA ring pre-buffering from 14 sectors (~186 ms) to 2 sectors (~26 ms) for accurate `CDC_GetPeriStat` FAD reporting, stopped `play_type` on `0x04` init, closed leaked `cur_fh` handles in multi-bin `.cue` parsing, and resynced machine settings after loading save states.
+  - Verified **229,721,024 native blocks** (`fhrun --verify`, **0 divergent / 0 stale**).
 
 ## Completed in v0.0.3
 - [x] **Bespoke Armored Mecha Cockpit 16:9 Bezel & Live Transformation Blueprints** ([recomp/tools/gen_m2_bezel.py](recomp/tools/gen_m2_bezel.py), [recomp/src/host/bezel.cpp](recomp/src/host/bezel.cpp), [recomp/assets/bezel/bustergear_16x9.jpg](recomp/assets/bezel/bustergear_16x9.jpg)):

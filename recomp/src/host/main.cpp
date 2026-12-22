@@ -935,6 +935,7 @@ int main(int argc, char** argv) {
     auto load_state = [&]() {
         char serr[200];
         if (saturn_load_state(sat, state_path().c_str(), serr, sizeof serr)) { notify("Slot " + std::to_string(slot) + ": " + serr); return; }
+        sync_machine_settings();
 #ifdef FH_HAVE_GPU
         if (gh.on()) { vlog_attach(sat, gh.log); vlog_resync_all(sat); }   // GPU framebuffers: all words again
 #endif

@@ -139,6 +139,12 @@ int saturn_load_state(saturn_t *s, const char *path, char *err, int errlen)
     keep_cpu_host(&n->ssh2, &s->ssh2);
 
     memcpy(s, n, sizeof *s);
+    /* Compat with older save states where slot[n].keyed was zero padding */
+    for (int i = 0; i < 32; i++) {
+        if (!s->scsp.slot[i].keyed && (s->scsp.regs[i * 16] & 0x0800) &&
+            (!s->scsp.slot[i].playing || s->scsp.slot[i].eg_state != 3))
+            s->scsp.slot[i].keyed = 1;
+    }
     memcpy(s->wram_lo, lo, 0x100000);
     memcpy(s->wram_hi, hi, 0x100000);
     for (int i = 0; i < 256; i++) s->wram_hi_gen[i]++;
