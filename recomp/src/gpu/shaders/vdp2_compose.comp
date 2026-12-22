@@ -555,7 +555,18 @@ void main() {
             uint lnclen = REG(0xE8u);
             bool cc_en = top == L_SPR ? lay[top].cc != 0u : (((ccctl >> cc_bit[top]) & 1u) != 0u && lay[top].cc != 0u);
             if (cc_en) {
-                int ratio = top == L_SPR ? int(lay[top].ratio) : layer_ratio(top);
+                bool cc_second_ratio = ((ccctl >> 9) & 1u) != 0u;
+                int ratio;
+                if (cc_second_ratio) {
+                    uint ccrlb = REG(0x10Eu);
+                    int r2;
+                    if (((lnclen >> uint(top)) & 1u) != 0u) r2 = int(ccrlb & 0x1Fu);
+                    else if (second >= 0) r2 = second == L_SPR ? int(lay[second].ratio) : layer_ratio(second);
+                    else r2 = int((ccrlb >> 8) & 0x1Fu);
+                    ratio = 32 - r2;
+                } else {
+                    ratio = top == L_SPR ? int(lay[top].ratio) : layer_ratio(top);
+                }
                 uint under;
                 if (((lnclen >> uint(top)) & 1u) != 0u) {
                     uint lcta_reg = (REG(0xA8u) << 16) | REG(0xAAu);

@@ -253,7 +253,7 @@ void saturn_run_frame(saturn_t *s)
         cdb_line(s);
         scsp_run_line(s);
         if (line == s->vdp2.disp_lines - 1) {
-            if (!s->skip_video) vdp2_render_frame(s);
+            if (s->skip_video != 1) vdp2_render_frame(s);
             else memset(s->vdp2.line_regs_valid, 0, sizeof s->vdp2.line_regs_valid);
             s->vdp2.vblank = 1;
             scu_raise(s, SCU_VBI);

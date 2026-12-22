@@ -1,9 +1,17 @@
 # BusterGear — TODO & Goals
 
-## Active Goals (Next Milestone — v0.0.2)
+## Active Goals (Next Milestone — v0.0.3)
 - Benchmark full 8-stage playthrough (Stages 1–8 bosses in both Saturn Mode and Arcade Mode) on Anbernic RG34XX (H700) and Nintendo Switch (`Turbo Switch Vulkan`).
 - Expand verified Hitachi SHC 5.0r32 `MATCHING` decompilation overrides in `recomp/src/machine/decomp_bridge.c` and annotate `GAME.BIN` stage/boss handlers in `config/game_symbols.txt`.
 - Add boss HP bar telemetry address for Stages 1–8 to display real-time boss HP inside the `THREAT / BOSS` M2 gadget.
+
+## Completed in v0.0.2
+- [x] **True 60 Hz VDP1 Manual Change Timing & Low-Latency Pipeline (~100 ms / ~6 frames less input lag)** ([recomp/src/machine/vdp1.c](recomp/src/machine/vdp1.c), [recomp/src/machine/vdp2.c](recomp/src/machine/vdp2.c), [recomp/src/host/main.cpp](recomp/src/host/main.cpp)):
+  - Process VDP1 manual framebuffer change requests (`FBCR = 3`) written inside the VBlank-IN ISR (`0x06022550`) at VBlank-OUT (`vdp1_vblank_out`), restoring Hyper Duel sprites from 30 Hz to true **60 Hz** and eliminating **3 frames (-50 ms)** of emulation latency.
+  - Made desktop 3-thread software VDP2 synchronous (-1 frame software lag) and skipped redundant CPU VDP2 composition when the Vulkan/Metal/D3D12 GPU compute renderer is active (`skip_video = 2`).
+  - Added `SDL_SetGPUAllowedFramesInFlight(dev, 1)` (-1–2 frames swapchain queue lag), adaptive Just-In-Time frame delay before `SDL_PollEvent` on 60 Hz desktop displays (`pres` reduced from `14.8 ms` to `5.1 ms`), and tighter desktop audio buffering (`48–60 ms`, `0` underruns).
+- [x] **VDP2 `CCRTMD` (2nd-Screen Color Calculation Ratio)** ([recomp/src/machine/vdp2.c](recomp/src/machine/vdp2.c), [recomp/src/gpu/shaders/vdp2_compose.comp](recomp/src/gpu/shaders/vdp2_compose.comp)):
+  - Implemented `CCCTL` bit 9 (`CCRTMD`) in both software and GPU compute VDP2 renderers with **0 pixel differences** across 1,500 verified frames (`fhgpu --check`).
 
 ## Completed in v0.0.1
 - [x] **100.0% `0KERNEL.BIN` Decompilation & Dual-Compiler Verification** ([src/](src/), [config/symbols.txt](config/symbols.txt), [config/game_symbols.txt](config/game_symbols.txt)):

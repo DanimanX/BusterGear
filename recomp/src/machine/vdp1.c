@@ -259,7 +259,7 @@ void vdp1_draw(saturn_t *s)
             }
             if (draw) {
                 vlog_draw_cmd(s, &d);
-                if (!s->skip_video) {
+                if (s->skip_video != 1) {
                     int16_t cy0, cy1;
                     int work;
                     cmd_y_bounds(&d, &cy0, &cy1, &work);
@@ -292,7 +292,7 @@ void vdp1_draw(saturn_t *s)
             break;
         }
     }
-    if (ncmds > 0 && !s->skip_video) {
+    if (ncmds > 0 && s->skip_video != 1) {
         uint8_t *fb = v->fb[v->draw_fb];
 #if !defined(_WIN32)
         if (total_work >= 400 && !has_uclip_out && max_y >= VDP1_STRIPS) {
@@ -362,6 +362,20 @@ void vdp1_vblank_in(saturn_t *s)
 void vdp1_vblank_out(saturn_t *s)
 {
     vdp1_t *v = &s->vdp1;
+    /* In manual change mode (FCM=1), games commonly write FBCR=3 (FCT=1) inside the
+     * VBlank-IN ISR. On Saturn hardware, a change requested during VBlank takes effect
+     * at VBlank-OUT and immediately kicks PTMR=2 drawing for the new field (60 Hz),
+     * rather than stalling an extra frame until the next VBlank-IN (30 Hz). */
+    if ((v->fbcr & 2) && v->fb_change_pending) {
+        swap(s);
+        v->fb_change_pending = 0;
+        if (v->tvmr & 8) erase_fb(s, v->draw_fb);
+        if (v->ptmr == 2) v->draw_pending = 1;
+    }
+    if ((v->fbcr & 2) && v->erase_pending) {
+        v->erase_armed = 1;
+        v->erase_pending = 0;
+    }
     if (v->draw_pending) { v->draw_pending = 0; vdp1_draw(s); }
 }
 

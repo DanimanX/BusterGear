@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(BusterGearRecomp VERSION 0.0.1 LANGUAGES C CXX)
+project(BusterGearRecomp VERSION 0.0.2 LANGUAGES C CXX)
 
 # Native PC recompilation of Hyper Duel (Sega Saturn, Japan T-1809G), built on the
 # BusterGear decompilation in ../src.

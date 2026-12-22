@@ -470,7 +470,13 @@ static SDL_Renderer* create_renderer(SDL_Window* win, const std::string& pref, v
 #endif
         if (SDL_GPUDevice* dev = SDL_CreateGPUDevice(fmts, false, nullptr)) {
             ren = SDL_CreateGPURenderer(dev, win);
-            if (ren) { *gpu_dev = (void*)dev; return ren; }
+            if (ren) {
+                /* Cap swapchain frames-in-flight to 1 (default 2) to eliminate 1-2 frames
+                 * (16-33 ms) of GPU presentation queue latency. */
+                SDL_SetGPUAllowedFramesInFlight(dev, 1);
+                *gpu_dev = (void*)dev;
+                return ren;
+            }
             std::fprintf(stderr, "GPU renderer: %s (using the software picture)\n", SDL_GetError());
             SDL_DestroyGPUDevice(dev);
         } else {
@@ -752,10 +758,17 @@ int main(int argc, char** argv) {
     int av_qmin = 1 << 30, av_qmax = 0;
     double av_rmin = 10.0, av_rmax = 0.0;
     constexpr int kBytesPerSec = 44100 * 4;
-    constexpr int kAudioCenter = kBytesPerSec * 85 / 1000;                 // 85 ms dynamic rate target
+#ifdef RG_SDL2
+    constexpr int kAudioCenter = kBytesPerSec * 85 / 1000;                 // 85 ms handheld cushion
     constexpr int kAudioTarget = kBytesPerSec * 105 / 1000;                // 105 ms pacing ceiling
     constexpr int kAudioUrgent = kBytesPerSec * 18 / 1000;                 // 18 ms catch-up threshold
     constexpr int kAudioDropMax = kBytesPerSec * 220 / 1000;               // 220 ms hard latency cap
+#else
+    constexpr int kAudioCenter = kBytesPerSec * 48 / 1000;                 // 48 ms low-latency desktop target
+    constexpr int kAudioTarget = kBytesPerSec * 60 / 1000;                 // 60 ms pacing ceiling
+    constexpr int kAudioUrgent = kBytesPerSec * 22 / 1000;                 // 22 ms catch-up threshold
+    constexpr int kAudioDropMax = kBytesPerSec * 140 / 1000;               // 140 ms hard latency cap
+#endif
     double audio_q_ema = (double)kAudioCenter;
     double audio_ratio = 1.0;
     double audio_rate_int = 0.0;
@@ -791,8 +804,13 @@ int main(int argc, char** argv) {
         // - Below 58 ms (sustained FPS dip 45-58 FPS), smoothly slow down (down to 0.72x) to prevent underruns.
         // - Above 122 ms, gently speed up (up to 1.05x) to keep audio latency tight.
         if (!benchmark) {
+#ifdef RG_SDL2
             constexpr double kAudioLow  = (double)(kBytesPerSec * 58 / 1000);
             constexpr double kAudioHigh = (double)(kBytesPerSec * 122 / 1000);
+#else
+            constexpr double kAudioLow  = (double)(kBytesPerSec * 32 / 1000);
+            constexpr double kAudioHigh = (double)(kBytesPerSec * 74 / 1000);
+#endif
             const double q_eff = (double)(q + n * 4);
             const double alpha = (q_eff < audio_q_ema) ? 0.22 : 0.14;
             audio_q_ema += alpha * (q_eff - audio_q_ema);
@@ -850,7 +868,11 @@ int main(int argc, char** argv) {
     // are heavy so minor dips stay smooth while adaptive resampling prevents underruns.
     auto prefill_audio = [&]() {
         if (!audio) return;
-        static const int16_t silence[735 * 2 * 5] = {};                    // ~83 ms silence cushion
+#ifdef RG_SDL2
+        static const int16_t silence[735 * 2 * 5] = {};                    // ~83 ms handheld cushion
+#else
+        static const int16_t silence[735 * 2 * 3] = {};                    // ~50 ms low-latency desktop cushion
+#endif
         SDL_SetAudioStreamFrequencyRatio(audio, 1.0f);
         SDL_PutAudioStreamData(audio, silence, sizeof silence);
         audio_q_ema = (double)kAudioCenter;
@@ -978,6 +1000,11 @@ int main(int argc, char** argv) {
     long rec_n = 0;                            // --record-fps: pictures written so far
 
     bool menu_was = false;
+#ifndef RG_SDL2
+    Uint64 last_pres_end = 0;
+    double period_ms_ema = 16.67;
+    double work_ms_ema = 2.5;
+#endif
 #ifdef RG_SDL2
     // Dedicated emulation thread on SDL2 handhelds: overlaps saturn_run_frame()
     // with SDL_UpdateTexture + fr.draw + SDL_RenderPresent (~4.6 ms) on the main thread.
@@ -1025,6 +1052,17 @@ int main(int argc, char** argv) {
     while (running) {
 #ifdef __SWITCH__
         if (!appletMainLoop()) { running = false; break; }
+#endif
+#ifndef RG_SDL2
+        /* Adaptive Just-In-Time frame delay on 60 Hz desktop displays: wait after VBlank
+         * before polling input and running the fast (~2 ms) frame so keyboard/gamepad state
+         * is sampled ~8-10 ms closer to the next scanout without risking a missed VBlank. */
+        if (!benchmark && !rec_dir && !menu && !shot && !events_path && last_pres_end > 0 &&
+            period_ms_ema >= 14.5 && period_ms_ema <= 18.5 && work_ms_ema < 10.5) {
+            const double delay_ms = std::clamp(period_ms_ema - work_ms_ema - 5.0, 0.0, 10.0);
+            if (delay_ms >= 1.0) SDL_DelayPrecise((Uint64)(delay_ms * 1e6));
+        }
+        const Uint64 t_work0 = SDL_GetTicksNS();
 #endif
         if (events_hz > 0) {
             // event times in ticks of 1/HZ s of wall-clock time, whatever the display's refresh rate
@@ -1154,7 +1192,11 @@ int main(int argc, char** argv) {
             } else {
                 saturn_set_pad(sat, 0, padw);
                 if (hp1) saturn_set_pad(sat, 1, pad1);
-                sat->skip_video = (k < due - 1);
+    #ifdef FH_HAVE_GPU
+            sat->skip_video = (k < due - 1) ? 1 : (gh.on() ? 2 : 0);
+#else
+            sat->skip_video = (k < due - 1);
+#endif
                 const Uint64 te0 = SDL_GetTicksNS();
                 saturn_run_frame(sat);
                 t_emu_ns += SDL_GetTicksNS() - te0;
@@ -1200,7 +1242,11 @@ int main(int argc, char** argv) {
             saturn_set_pad(sat, 0, padw);
             if (pads.size() >= 2) saturn_set_pad(sat, 1, read_pad_port(pads, st, 1));
             if (pad_log) std::fprintf(pad_log, "%lld %04x\n", (long long)sat->frame_count, padw);
+#ifdef FH_HAVE_GPU
+            sat->skip_video = (k < due - 1) ? 1 : (gh.on() ? 2 : 0);
+#else
             sat->skip_video = (k < due - 1);
+#endif
             const Uint64 te0 = SDL_GetTicksNS();
             saturn_run_frame(sat);
             t_emu_ns += SDL_GetTicksNS() - te0;
@@ -1333,7 +1379,19 @@ int main(int argc, char** argv) {
 #else
         SDL_RenderPresent(ren);
 #endif
-        t_pres_ns = SDL_GetTicksNS() - tp0;
+        const Uint64 tp1 = SDL_GetTicksNS();
+        t_pres_ns = tp1 - tp0;
+#ifndef RG_SDL2
+        if (last_pres_end > 0) {
+            const double p_ms = (double)(tp1 - last_pres_end) / 1e6;
+            if (p_ms >= 5.0 && p_ms <= 40.0) period_ms_ema += 0.10 * (p_ms - period_ms_ema);
+        }
+        last_pres_end = tp1;
+        if (due > 0) {
+            const double w_ms = (double)(tp0 - t_work0) / 1e6;
+            if (w_ms >= 0.0 && w_ms <= 25.0) work_ms_ema += 0.15 * (w_ms - work_ms_ema);
+        }
+#endif
 #if defined(__SWITCH__) && defined(FH_SWITCH_VULKAN)
         }
 #endif

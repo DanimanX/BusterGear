@@ -1065,6 +1065,8 @@ static void vdp2_render_band(saturn_t *s, int y_start, int y_end, int y_step)
         }
         const uint16_t ccctl = REG(r, 0xEC);
         const int cc_add = (ccctl >> 8) & 1;
+        const int cc_second_ratio = (ccctl >> 9) & 1;
+        const int ccrlb = REG(r, 0x10E);
 
         if (!any_co && (ccctl & 0x7Fu) == 0) {
             /* Fast path: no active color offset and no color calculation on this scanline. */
@@ -1099,7 +1101,16 @@ static void vdp2_render_band(saturn_t *s, int y_start, int y_end, int y_step)
                 if (co_en[top]) col = apply_co(col, co_r[top], co_g[top], co_b[top]);
                 int cc_layer_en = top == L_SPR ? lay[top][x].cc : ((ccctl >> cc_bit[top]) & 1) && lay[top][x].cc;
                 if (cc_layer_en) {
-                    int ratio = top == L_SPR ? lay[top][x].ratio : l_ratio[top];
+                    int ratio;
+                    if (cc_second_ratio) {
+                        int r2;
+                        if ((lnclen >> top) & 1) r2 = ccrlb & 0x1F;
+                        else if (second >= 0) r2 = second == L_SPR ? lay[second][x].ratio : l_ratio[second];
+                        else r2 = (ccrlb >> 8) & 0x1F;
+                        ratio = 32 - r2;
+                    } else {
+                        ratio = top == L_SPR ? lay[top][x].ratio : l_ratio[top];
+                    }
                     if (cc_add || ratio != 0) {
                         uint32_t under;
                         if ((lnclen >> top) & 1) {
@@ -1206,6 +1217,13 @@ void vdp2_render_frame(saturn_t *s)
     const int dd_interlace = ((v->regs[0] >> 6) & 3) == 3;
     const int height = dd_interlace ? (v->disp_lines * 2) : v->disp_lines;
     vlog_compose(s);
+    if (s->skip_video == 2) {
+        v->frame_w = width;
+        v->frame_h = height;
+        memset(v->line_regs_valid, 0, sizeof v->line_regs_valid);
+        v->line_regs_used = 0;
+        return;
+    }
 #if !defined(_WIN32)
     vdp2_pool_init(s);
     /* Wait for previous frame's async VDP2 render (normally already done while CPU ran!)
@@ -1258,7 +1276,13 @@ void vdp2_render_frame(saturn_t *s)
     g_vdp2_pool.gen++;
     pthread_cond_broadcast(&g_vdp2_pool.cv_go);
     pthread_mutex_unlock(&g_vdp2_pool.mu);
+#if !defined(RG_SDL2) && !defined(__SWITCH__)
+    /* On desktop, wait synchronously (~0.25 ms across 3 threads) to eliminate 1 full frame of
+     * async software-VDP2 input latency. Handhelds keep async overlap for throughput. */
+    vdp2_sync(s);
+#else
     if (v->frame_w == 0) { v->frame_w = width; v->frame_h = height; }
+#endif
 #else
     if (v->cram_dirty) {
         vdp2_build_cram_lut(v);
