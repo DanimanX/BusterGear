@@ -7,7 +7,7 @@ Saturn Mode & Arcade Mode), built on the BusterGear decompilation in this reposi
 > original disc dumped to `.cue/.bin` (or `.iso`). Target release: Japan `T-1809G`
 > (`0KERNEL.BIN`, crc32 `8839e70a`).
 
-<p align="center"><img src="../assets/recomp_demo.gif" alt="Hyper Duel running natively with the live M2 ShotTriggers functional gadget bezel" width="720" /></p>
+<p align="center"><img src="../assets/recomp_demo.gif?v=0.0.3" alt="Hyper Duel running natively with the bespoke Armored Mecha Cockpit 16:9 bezel" width="720" /></p>
 
 ## Features & Enhancements
 

@@ -18,13 +18,13 @@
 ---
 
 <div align="center">
-  <img src="assets/recomp_demo.gif" alt="BusterGear recomp: Hyper Duel Stage 1 combat with live Fighter/Armor transformation and M2 ShotTriggers functional gadget bezel" width="720" />
+  <img src="assets/recomp_demo.gif?v=0.0.3" alt="BusterGear recomp: Hyper Duel Stage 1 combat with bespoke Armored Mecha Cockpit 16:9 gadget bezel" width="720" />
 
   <sub>The native recomp (<a href="recomp/"><code>recomp/</code></a>) running Stage 1 ("Space Fleet") in real time with the <strong>bespoke Armored Mecha Cockpit 16:9 gadget bezel</strong>: Sortie &amp; 8-stage ladder, live Buster Gear Fighter/Armor vector blueprints, Pilot/Unit hangar tabs (Keith Spader / Lisa Rowland / Dr. B. Lloyd), Tracer Squad drone link, Hangar Stock &amp; Credits, 9-digit Flight Score + Oscilloscope, Buster Core reactor, animated Tactical Radar / Boss Klaxon, and Control Deck (8-way Flight Stick + Saturn 6-button) react every frame to Saturn Work RAM and controller input.</sub>
 
   <br/><br/>
 
-  <img src="assets/recomp_menu.gif" alt="BusterGear in-app configuration menu" width="540" />
+  <img src="assets/recomp_menu.gif?v=0.0.3" alt="BusterGear in-app configuration menu" width="540" />
 
   <sub>In-app configuration menu (VIDEO, AUDIO, BEZEL, INPUT, SYSTEM) over live Stage 1 combat.</sub>
 </div>
@@ -95,7 +95,7 @@ Verifier: 11 byte-identical · 135 need review (DIFFERS) · 0 errors.
 ## Bespoke Armored Mecha Cockpit 16:9 Bezel
 
 <p align="center">
-  <img src="assets/bezel_m2_showcase.png" alt="BusterGear bespoke Armored Mecha Cockpit 16:9 bezel during live Stage 1 combat" width="820" />
+  <img src="assets/bezel_cockpit_showcase.png" alt="BusterGear bespoke Armored Mecha Cockpit 16:9 bezel during live Stage 1 combat" width="820" />
 </p>
 
 `recomp/assets/bezel/bustergear_16x9.jpg` + `bustergear_16x9.ini` (procedurally generated

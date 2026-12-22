@@ -9,7 +9,7 @@
 - [x] **Bespoke Armored Mecha Cockpit 16:9 Bezel & Live Transformation Blueprints** ([recomp/tools/gen_m2_bezel.py](recomp/tools/gen_m2_bezel.py), [recomp/src/host/bezel.cpp](recomp/src/host/bezel.cpp), [recomp/assets/bezel/bustergear_16x9.jpg](recomp/assets/bezel/bustergear_16x9.jpg)):
   - Redesigned the 16:9 bezel from scratch exclusively for *Hyper Duel*: brushed gunmetal-titanium bulkhead, diagonal amber/black hazard chevrons, katakana `ハイパーデュエル` wing header, riveted armor seams, reactive hydraulic viewport clamps (cobalt/gold/crimson), and 10 asymmetric numbered cockpit bays (`01`–`10`).
   - Upgraded the live HUD with an interactive **Fighter Form / Armor Form vector blueprint schematic** tinted to the active pilot's livery (`BG01G` / `BG02G` / `BG03M`), an **8-stage sortie ladder**, datalinked **Tracer Squad** drone nodes, and a live animated **Tactical Radar Scope** with rotating sweep and hostile contact blips.
-  - Regenerated README showcase image and live gameplay/menu GIFs (`assets/bezel_m2_showcase.png`, `assets/recomp_demo.gif`, `assets/recomp_menu.gif`).
+  - Regenerated README showcase image and live gameplay/menu GIFs (`assets/bezel_cockpit_showcase.png`, `assets/recomp_demo.gif`, `assets/recomp_menu.gif`).
 
 ## Completed in v0.0.2
 - [x] **True 60 Hz VDP1 Manual Change Timing & Low-Latency Pipeline (~100 ms / ~6 frames less input lag)** ([recomp/src/machine/vdp1.c](recomp/src/machine/vdp1.c), [recomp/src/machine/vdp2.c](recomp/src/machine/vdp2.c), [recomp/src/host/main.cpp](recomp/src/host/main.cpp)):
