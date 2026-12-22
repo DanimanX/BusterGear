@@ -1,9 +1,16 @@
 # BusterGear — TODO & Goals
 
-## Active Goals (Next Milestone — v0.0.5)
+## Active Goals (Next Milestone — v0.0.6)
 - Expand verified Hitachi SHC 5.0r32 `MATCHING` decompilation overrides in `recomp/src/machine/decomp_bridge.c` and annotate `GAME.BIN` stage/boss handlers in `config/game_symbols.txt`.
 - Add boss HP bar telemetry address for Stages 1–8 to display real-time boss HP inside the `TACTICAL RDR` cockpit gadget.
 - Benchmark full 8-stage playthrough (Stages 1–8 bosses in both Saturn Mode and Arcade Mode) on Anbernic RG34XX (H700) and Nintendo Switch (`Turbo Switch Vulkan`).
+
+## Completed in v0.0.5
+- [x] **Android `arm64-v8a` APK, Toggleable Sega Saturn Touch Controls & Native Disc Folder Picker** ([recomp/src/host/touch_pad.cpp](recomp/src/host/touch_pad.cpp), [recomp/packaging/android/](recomp/packaging/android/), [.github/workflows/packages.yml](.github/workflows/packages.yml)):
+  - Added multi-touch Sega Saturn Model 2 virtual controller overlay (8-way rolling circular D-pad, arched 6-button `A/B/C/X/Y/Z`, `L`/`R` shoulder triggers, `START`, and `MENU`) with configurable opacity and runtime toggle (`Menu -> INPUT -> Saturn Touch Pad`, plus 2-finger tap or Android Back button to reopen the menu when hidden).
+  - Added full touch navigation inside the in-game configuration menu (`MenuUI::handle_tap`).
+  - Built native Android `arm64-v8a` SDL3 Gradle project (`org.danimanx.bustergear`) with immersive landscape fullscreen, full 44.1 kHz SCSP audio, and a native Android Storage Access Framework (`ACTION_OPEN_DOCUMENT_TREE`) disc folder picker that copies `.cue`/`.bin` files into app storage with a live progress dialog on first launch.
+  - Added automated `android` APK build and signing job to GitHub Actions release workflow (`.github/workflows/packages.yml`).
 
 ## Completed in v0.0.4
 - [x] **SCSP `KYONEX`/`KYONB` Edge-Triggered Key-On Fix** ([recomp/src/machine/scsp.c](recomp/src/machine/scsp.c), [recomp/src/machine/saturn.h](recomp/src/machine/saturn.h), [recomp/src/machine/savestate.c](recomp/src/machine/savestate.c)):

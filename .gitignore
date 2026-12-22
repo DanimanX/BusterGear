@@ -24,7 +24,13 @@ build/*
 !build/.gitkeep
 recomp/build/
 recomp/build-*/
+recomp/packaging/android/.gradle/
+recomp/packaging/android/local.properties
+recomp/packaging/android/build/
+recomp/packaging/android/app/build/
+recomp/packaging/android/app/.cxx/
 dist/
+*.apk
 *.o
 *.obj
 *.elf

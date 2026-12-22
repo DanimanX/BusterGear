@@ -35,6 +35,10 @@ extern "C" {
 #include "cdda_player.h"
 #include "subtitles.h"
 #include "tex_pack.h"
+#include "touch_pad.h"
+#ifdef __ANDROID__
+#include <jni.h>
+#endif
 #ifdef __SWITCH__
 #include <switch.h>
 #ifdef FH_SWITCH_VULKAN
@@ -70,7 +74,13 @@ static std::string find_disc(const Settings& st, int argc, char** argv) {
         if (argv[i][0] != '-' && (has_ext(argv[i], ".cue") || has_ext(argv[i], ".iso"))) return argv[i];
     if (!st.disc.empty()) return st.disc;
     std::string fallback;
-    for (const char* dir : {".", "disc", "roms"}) {
+    std::vector<std::string> dirs = {".", "disc", "roms"};
+#ifdef __ANDROID__
+    dirs.push_back("/sdcard/BusterGear/disc");
+    dirs.push_back("/sdcard/BusterGear");
+    dirs.push_back("/sdcard/Download/BusterGear");
+#endif
+    for (const std::string& dir : dirs) {
         std::error_code ec;
         for (const auto& e : fs::directory_iterator(dir, ec)) {
             if (!e.is_regular_file() || !has_ext(e.path().string(), ".cue")) continue;
@@ -119,8 +129,46 @@ static std::string find_alt_disc(const Settings& st, const std::string& primary_
 // line are made absolute first. Development builds stay in the working folder.
 static std::string g_data_dir;
 static std::vector<std::string> g_abs_args;
+#ifdef __ANDROID__
+static void android_extract_asset(const char* asset_rel, const fs::path& dst) {
+    std::error_code ec;
+    if (fs::exists(dst, ec) && fs::file_size(dst, ec) > 0) return;
+    SDL_IOStream* io = SDL_IOFromFile(asset_rel, "rb");
+    if (!io) return;
+    Sint64 sz = SDL_GetIOSize(io);
+    if (sz > 0 && sz < 16 * 1024 * 1024) {
+        std::vector<uint8_t> buf((size_t)sz);
+        if (SDL_ReadIO(io, buf.data(), (size_t)sz) == (size_t)sz) {
+            fs::create_directories(dst.parent_path(), ec);
+            if (FILE* f = std::fopen(dst.string().c_str(), "wb")) {
+                std::fwrite(buf.data(), 1, buf.size(), f);
+                std::fclose(f);
+            }
+        }
+    }
+    SDL_CloseIO(io);
+}
+#endif
+
 static void enter_data_dir(int& argc, char**& argv) {
-#ifdef __SWITCH__
+#ifdef __ANDROID__
+    std::error_code ec;
+    const char* ext = SDL_GetAndroidExternalStoragePath();
+    const char* intr = SDL_GetAndroidInternalStoragePath();
+    const char* root = (ext && ext[0]) ? ext : (intr && intr[0] ? intr : nullptr);
+    if (root) {
+        fs::path dir(root);
+        fs::create_directories(dir / "disc", ec);
+        fs::create_directories(dir / "bios", ec);
+        fs::create_directories(dir / "states", ec);
+        fs::create_directories(dir / "assets/bezel", ec);
+        android_extract_asset("bezel/bustergear_16x9.ini", dir / "assets/bezel/bustergear_16x9.ini");
+        android_extract_asset("bezel/bustergear_16x9.jpg", dir / "assets/bezel/bustergear_16x9.jpg");
+        fs::current_path(dir, ec);
+        if (!ec) g_data_dir = dir.string();
+    }
+    (void)argc; (void)argv;
+#elif defined(__SWITCH__)
     std::error_code ec;
     fs::path dir = "sdmc:/switch/BusterGear";
     if (argc > 0 && argv && argv[0] && std::strncmp(argv[0], "sdmc:/", 6) == 0) {
@@ -167,8 +215,34 @@ static void enter_data_dir(int& argc, char**& argv) {
 #endif
 }
 
-// No disc found: say where it goes and, with SDL3, offer a file picker. Returns the chosen path.
+// No disc found: say where it goes and, with SDL3 / Android, offer a picker. Returns the chosen path.
 static std::string ask_for_disc() {
+#ifdef __ANDROID__
+    if (JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv())) {
+        jobject act = static_cast<jobject>(SDL_GetAndroidActivity());
+        if (act) {
+            jclass cls = env->GetObjectClass(act);
+            jmethodID mid = cls ? env->GetMethodID(cls, "pickAndCopyDiscFolder", "()Ljava/lang/String;") : nullptr;
+            std::string chosen;
+            if (mid) {
+                jstring jpath = static_cast<jstring>(env->CallObjectMethod(act, mid));
+                if (env->ExceptionCheck()) {
+                    env->ExceptionClear();
+                } else if (jpath) {
+                    if (const char* utf = env->GetStringUTFChars(jpath, nullptr)) {
+                        chosen = utf;
+                        env->ReleaseStringUTFChars(jpath, utf);
+                    }
+                    env->DeleteLocalRef(jpath);
+                }
+            }
+            if (cls) env->DeleteLocalRef(cls);
+            env->DeleteLocalRef(act);
+            return chosen;
+        }
+    }
+    return "";
+#else
     const std::string where = g_data_dir.empty() ? std::string("disc/ next to the executable")
                                                  : (fs::path(g_data_dir) / "disc").string();
     const std::string text =
@@ -206,6 +280,7 @@ static std::string ask_for_disc() {
 #else
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "BusterGear: disc not found", text.c_str(), nullptr);
     return "";
+#endif
 #endif
 }
 
@@ -505,12 +580,13 @@ static int bezel_preview(int argc, char** argv, const char* out_bmp) {
     st.bezel = true;
     st.aspect = 0;
     GameTelemetry tel;
-    bool with_menu = false;
+    bool with_menu = false, with_touch = false;
     int menu_tab = 2, menu_sel = 0;
     float t = 1.0f;
     int ow = 1920, oh = 1080;
     for (int j = 1; j < argc; j++) {
         if (!std::strcmp(argv[j], "--with-menu")) with_menu = true;
+        else if (!std::strcmp(argv[j], "--touch")) with_touch = true;
         else if (!std::strcmp(argv[j], "--menu-tab") && j + 1 < argc) menu_tab = std::atoi(argv[++j]);
         else if (!std::strcmp(argv[j], "--menu-sel") && j + 1 < argc) menu_sel = std::atoi(argv[++j]);
         else if (!std::strcmp(argv[j], "--no-bezel")) st.bezel = false;
@@ -534,6 +610,7 @@ static int bezel_preview(int argc, char** argv, const char* out_bmp) {
     Frame fr;
     if (!fr.bezel.load(asset_dirs(argv[0]), "bustergear_16x9")) std::fprintf(stderr, "bezel artwork not found\n");
     fr.draw(r, ow, oh, st, tel, t);
+    if (with_touch) { TouchPad tp; tp.render(r, ow, oh, true, st.touch_opacity); }
     if (with_menu) { MenuUI m; m.tab = menu_tab; m.sel = menu_sel; m.render(r, ow, oh, st, FH_VERSION); }
     int rc = 1;
     if (SDL_Surface* sf = SDL_RenderReadPixels(r, nullptr)) { rc = SDL_SaveBMP(sf, out_bmp) ? 0 : 1; SDL_DestroySurface(sf); }
@@ -611,6 +688,8 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(argv[i], "--bios") && i + 1 < argc) st.bios = argv[++i];
         else if (!std::strcmp(argv[i], "--hle-bios")) st.bios = "hle";
         else if (!std::strcmp(argv[i], "--software-video")) st.renderer = "software";
+        else if (!std::strcmp(argv[i], "--touch")) st.touch_controls = true;
+        else if (!std::strcmp(argv[i], "--no-touch")) st.touch_controls = false;
         else if (!std::strcmp(argv[i], "--scale") && i + 1 < argc) st.render_scale = std::clamp(std::atoi(argv[++i]), 1, 8);
         else if (!std::strcmp(argv[i], "--benchmark")) benchmark = true;   // no vsync, no pacing; report frame times
         else if (!std::strcmp(argv[i], "--av-stats")) av_stats = true;     // report pacing and audio queue at exit
@@ -690,6 +769,10 @@ int main(int argc, char** argv) {
     if (sw_vk.init(benchmark)) {
         SDL_SetHint(SDL_HINT_VIDEODRIVER, "dummy");
     }
+#endif
+#ifdef __ANDROID__
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
 #endif
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_AUDIO)) { std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError()); return 1; }
     const int init_h = 240 * st.window_scale;
@@ -908,6 +991,8 @@ int main(int argc, char** argv) {
     GameTelemetry tel;                         // party HP/MP from work RAM, for the bezel
     TelemetryReader treader;
     MenuUI menu_ui;
+    TouchPad touch_pad;
+    int cur_ow = init_w, cur_oh = init_h;
     bool menu = false, running = true;
     std::vector<SDL_Gamepad*> pads;
     const Uint64 t_start = SDL_GetTicksNS();
@@ -1051,6 +1136,9 @@ int main(int argc, char** argv) {
     };
 #endif
     while (running) {
+#ifdef __ANDROID__
+#include <jni.h>
+#endif
 #ifdef __SWITCH__
         if (!appletMainLoop()) { running = false; break; }
 #endif
@@ -1118,7 +1206,12 @@ int main(int argc, char** argv) {
                 }
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
                 const SDL_Keycode k = RG_EV_KEY(e);
-                if (k == SDLK_ESCAPE || k == SDLK_TAB) {
+#ifndef RG_SDL2
+                const bool is_back = (k == SDLK_AC_BACK);
+#else
+                const bool is_back = false;
+#endif
+                if (k == SDLK_ESCAPE || k == SDLK_TAB || is_back) {
 #ifdef RG_SDL2
                     emu_wait();
 #endif
@@ -1140,12 +1233,33 @@ int main(int argc, char** argv) {
                 else if (k == SDLK_F11) { st.fullscreen = !st.fullscreen; SDL_SetWindowFullscreen(win, st.fullscreen); }
                 else if (menu) apply(menu_ui.handle_key(k, st));
             }
+#ifdef RG_SDL2
+            else if (e.type == SDL_FINGERDOWN || e.type == SDL_FINGERMOTION || e.type == SDL_FINGERUP) {
+                if (menu && e.type == SDL_FINGERDOWN) {
+                    apply(menu_ui.handle_tap(e.tfinger.x, e.tfinger.y, cur_ow, cur_oh, st));
+                } else if (!menu) {
+                    const TouchPadEvents tev = touch_pad.handle_event(e, cur_ow, cur_oh, st.touch_controls, menu);
+                    if (tev.open_menu) { emu_wait(); menu = true; menu_ui.open(); }
+                }
+            }
+#else
+            else if (e.type == SDL_EVENT_FINGER_DOWN || e.type == SDL_EVENT_FINGER_MOTION ||
+                     e.type == SDL_EVENT_FINGER_UP || e.type == SDL_EVENT_FINGER_CANCELED) {
+                if (menu && e.type == SDL_EVENT_FINGER_DOWN) {
+                    apply(menu_ui.handle_tap(e.tfinger.x, e.tfinger.y, cur_ow, cur_oh, st));
+                } else if (!menu) {
+                    const TouchPadEvents tev = touch_pad.handle_event(e, cur_ow, cur_oh, st.touch_controls, menu);
+                    if (tev.open_menu) { menu = true; menu_ui.open(); }
+                }
+            }
+#endif
         }
 
         if (menu != menu_was) {
 #ifdef RG_SDL2
             emu_wait();
 #endif
+            touch_pad.clear();
             if (audio) {
                 rg_audio_pause(audio, menu);
                 if (!menu) audio_fade_in = true;
@@ -1239,7 +1353,8 @@ int main(int argc, char** argv) {
         }
 #else
         for (int k = 0; k < due && running; k++) {
-            const uint16_t padw = read_pad_port(pads, st, 0);
+            const uint16_t tmask = touch_pad.active_mask(cur_ow, cur_oh, st.touch_controls && !menu);
+            const uint16_t padw = (uint16_t)(read_pad_port(pads, st, 0) & (uint16_t)~tmask);
             saturn_set_pad(sat, 0, padw);
             if (pads.size() >= 2) saturn_set_pad(sat, 1, read_pad_port(pads, st, 1));
             if (pad_log) std::fprintf(pad_log, "%lld %04x\n", (long long)sat->frame_count, padw);
@@ -1304,6 +1419,7 @@ int main(int argc, char** argv) {
         } else {
 #endif
         SDL_GetCurrentRenderOutputSize(ren, &ow, &oh);
+        cur_ow = ow; cur_oh = oh;
         const float t = (float)((double)(SDL_GetTicksNS() - t_start) / 1e9);
         SDL_Texture* gpu_pic = nullptr;
 #ifdef FH_HAVE_GPU
@@ -1314,6 +1430,7 @@ int main(int argc, char** argv) {
 #endif
         const Uint64 td0 = SDL_GetTicksNS();
         fr.draw(ren, ow, oh, st, tel, t, gpu_pic, gpu_pic && st.scanlines > 0, &subs);
+        touch_pad.render(ren, ow, oh, st.touch_controls && !menu, st.touch_opacity);
         t_draw_ns = SDL_GetTicksNS() - td0;
         if (menu) menu_ui.render(ren, ow, oh, st, FH_VERSION);
         if (!osd.empty() && SDL_GetTicksNS() < osd_until) {

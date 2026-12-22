@@ -233,7 +233,7 @@ static void eg_step(saturn_t *s, int n)
     case EG_DECAY2: r = (r4 >> 11) & 0x1F; break;
     default: r = r5 & 0x1F; break;
     }
-#if defined(__aarch64__) || defined(__arm__)
+#if (defined(__aarch64__) || defined(__arm__)) && !defined(__ANDROID__)
     p->slot[n].eg_frac += eg_inc(eg_rate(r, pitch, krs)) << 1;
 #else
     p->slot[n].eg_frac += eg_inc(eg_rate(r, pitch, krs));
@@ -298,7 +298,7 @@ static int32_t slot_sample(saturn_t *s, int n)
     int oct = oct_of(pitch);
     uint32_t step = (uint32_t)(1024 + (pitch & 0x3FF)) << 6;
     step = oct >= 0 ? step << oct : step >> -oct;
-#if defined(__aarch64__) || defined(__arm__)
+#if (defined(__aarch64__) || defined(__arm__)) && !defined(__ANDROID__)
     step <<= 1;
 #endif
     if (p->slot[n].dir > 0) {
@@ -596,7 +596,7 @@ void scsp_run_line(saturn_t *s)
             }
         }
         if (p->scieb & 0x400) { p->scipd |= 0x400; update_68k_irq(s); }
-#if defined(__aarch64__) || defined(__arm__)
+#if (defined(__aarch64__) || defined(__arm__)) && !defined(__ANDROID__)
         /* Half-rate mix (22.05 kHz -> 2x stereo hold to 44.1 kHz) on ARM handhelds:
          * exact 44.1 kHz pitch/timers/CD-DA cadence, half the SCSP slot+DSP CPU cost. */
         if ((p->out_count & 1) == 0 || p->out_count == 0) {
@@ -615,7 +615,7 @@ void scsp_run_line(saturn_t *s)
 #endif
     }
     if (p->m68k_on && samples > 0) {
-#if defined(__aarch64__) || defined(__arm__)
+#if (defined(__aarch64__) || defined(__arm__)) && !defined(__ANDROID__)
         p->m68k_cycles += 128 * samples;
 #else
         p->m68k_cycles += 256 * samples;

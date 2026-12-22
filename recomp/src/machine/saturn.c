@@ -224,7 +224,7 @@ void saturn_run_frame(saturn_t *s)
 {
     const int lines = 263;
     const int64_t cpl = s->cycles_per_line;
-#if defined(__aarch64__) || defined(__arm__)
+#if (defined(__aarch64__) || defined(__arm__)) && !defined(__ANDROID__)
     const int64_t sh2_cpl = (cpl * 3) / 5;
 #else
     const int64_t sh2_cpl = cpl;
