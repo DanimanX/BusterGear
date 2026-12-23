@@ -1276,9 +1276,9 @@ void vdp2_render_frame(saturn_t *s)
     g_vdp2_pool.gen++;
     pthread_cond_broadcast(&g_vdp2_pool.cv_go);
     pthread_mutex_unlock(&g_vdp2_pool.mu);
-#if !defined(RG_SDL2) && !defined(__SWITCH__)
+#if !defined(RG_SDL2) && !defined(__SWITCH__) && !defined(__ANDROID__)
     /* On desktop, wait synchronously (~0.25 ms across 3 threads) to eliminate 1 full frame of
-     * async software-VDP2 input latency. Handhelds keep async overlap for throughput. */
+     * async software-VDP2 input latency. Handhelds and Android keep async overlap for throughput. */
     vdp2_sync(s);
 #else
     if (v->frame_w == 0) { v->frame_w = width; v->frame_h = height; }

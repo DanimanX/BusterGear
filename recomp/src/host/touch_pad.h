@@ -26,6 +26,9 @@ public:
     // Draw the Sega Saturn virtual controller overlay.
     void render(SDL_Renderer* ren, int ow, int oh, bool visible, int opacity_pct) const;
 
+    // Release cached GPU textures before destroying the SDL_Renderer.
+    void release();
+
 private:
     struct Finger {
         int64_t id = 0;
@@ -55,12 +58,17 @@ private:
     std::vector<Finger> fingers_;
     mutable float stick_dx_ = 0.0f;
     mutable float stick_dy_ = 0.0f;
+    mutable SDL_Renderer* cached_ren_ = nullptr;
+    mutable SDL_Texture* circle_tex_ = nullptr;
+    mutable SDL_Texture* ring_tex_ = nullptr;
+    mutable SDL_Texture* pill_tex_ = nullptr;
 
     static Layout compute_layout(int ow, int oh);
-    static void draw_filled_circle(SDL_Renderer* ren, float cx, float cy, float r,
-                                   uint8_t cr, uint8_t cg, uint8_t cb, uint8_t ca);
-    static void draw_circle_ring(SDL_Renderer* ren, float cx, float cy, float r, float thickness,
-                                 uint8_t cr, uint8_t cg, uint8_t cb, uint8_t ca);
-    static void draw_rounded_pill(SDL_Renderer* ren, float x, float y, float w, float h,
-                                  uint8_t cr, uint8_t cg, uint8_t cb, uint8_t ca);
+    void ensure_textures(SDL_Renderer* ren) const;
+    void draw_filled_circle(SDL_Renderer* ren, float cx, float cy, float r,
+                            uint8_t cr, uint8_t cg, uint8_t cb, uint8_t ca) const;
+    void draw_circle_ring(SDL_Renderer* ren, float cx, float cy, float r,
+                          uint8_t cr, uint8_t cg, uint8_t cb, uint8_t ca) const;
+    void draw_rounded_pill(SDL_Renderer* ren, float x, float y, float w, float h,
+                           uint8_t cr, uint8_t cg, uint8_t cb, uint8_t ca) const;
 };

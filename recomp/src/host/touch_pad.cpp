@@ -201,53 +201,122 @@ uint16_t TouchPad::active_mask(int ow, int oh, bool visible) const {
     return on;
 }
 
-void TouchPad::draw_filled_circle(SDL_Renderer* ren, float cx, float cy, float r,
-                                  uint8_t cr, uint8_t cg, uint8_t cb, uint8_t ca) {
-    if (r < 1.0f || ca == 0) return;
-    SDL_SetRenderDrawColor(ren, cr, cg, cb, ca);
-    const int ri = (int)std::ceil(r);
-    for (int dy = -ri; dy <= ri; dy += 2) {
-        const float fy = (float)dy + 0.5f;
-        const float sq = r * r - fy * fy;
-        if (sq <= 0.0f) continue;
-        const float hw = std::sqrt(sq);
-        SDL_FRect strip{cx - hw, cy + (float)dy, hw * 2.0f, 2.0f};
-        SDL_RenderFillRect(ren, &strip);
-    }
+void TouchPad::release() {
+    if (circle_tex_) { SDL_DestroyTexture(circle_tex_); circle_tex_ = nullptr; }
+    if (ring_tex_) { SDL_DestroyTexture(ring_tex_); ring_tex_ = nullptr; }
+    if (pill_tex_) { SDL_DestroyTexture(pill_tex_); pill_tex_ = nullptr; }
+    cached_ren_ = nullptr;
 }
 
-void TouchPad::draw_circle_ring(SDL_Renderer* ren, float cx, float cy, float r, float thickness,
-                                uint8_t cr, uint8_t cg, uint8_t cb, uint8_t ca) {
-    if (r < 2.0f || ca == 0) return;
-    SDL_SetRenderDrawColor(ren, cr, cg, cb, ca);
-    const int segs = 36;
-    const int passes = std::max(1, (int)std::round(thickness));
-    for (int p = 0; p < passes; p++) {
-        const float rp = r - (float)p;
-        if (rp < 1.0f) break;
-        for (int i = 0; i < segs; i++) {
-            const float a0 = (float)i * (2.0f * kPi / (float)segs);
-            const float a1 = (float)(i + 1) * (2.0f * kPi / (float)segs);
-            SDL_RenderLine(ren, cx + std::cos(a0) * rp, cy + std::sin(a0) * rp,
-                                cx + std::cos(a1) * rp, cy + std::sin(a1) * rp);
+static SDL_Texture* make_rgba_tex(SDL_Renderer* ren, int w, int h, const std::vector<uint32_t>& px) {
+    SDL_Texture* t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, w, h);
+    if (!t) return nullptr;
+    SDL_UpdateTexture(t, nullptr, px.data(), w * 4);
+    SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
+    const char* rname = SDL_GetRendererName(ren);
+    const bool is_sw = (rname && std::strcmp(rname, "software") == 0);
+    SDL_SetTextureScaleMode(t, is_sw ? SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_LINEAR);
+    return t;
+}
+
+void TouchPad::ensure_textures(SDL_Renderer* ren) const {
+    if (cached_ren_ == ren && circle_tex_ && ring_tex_ && pill_tex_) return;
+    if (circle_tex_) { SDL_DestroyTexture(circle_tex_); circle_tex_ = nullptr; }
+    if (ring_tex_) { SDL_DestroyTexture(ring_tex_); ring_tex_ = nullptr; }
+    if (pill_tex_) { SDL_DestroyTexture(pill_tex_); pill_tex_ = nullptr; }
+    cached_ren_ = ren;
+
+    // 1. Smooth anti-aliased filled disc (128x128) with subtle dome shading
+    constexpr int kDiscSz = 128;
+    std::vector<uint32_t> disc((size_t)kDiscSz * kDiscSz, 0);
+    const float c = (float)kDiscSz * 0.5f;
+    const float r = c - 1.5f;
+    for (int y = 0; y < kDiscSz; y++) {
+        for (int x = 0; x < kDiscSz; x++) {
+            const float dx = ((float)x + 0.5f) - c;
+            const float dy = ((float)y + 0.5f) - c;
+            const float d = std::sqrt(dx * dx + dy * dy);
+            const float cov = std::clamp(r - d + 0.75f, 0.0f, 1.0f);
+            if (cov > 0.0f) {
+                const uint8_t a = (uint8_t)std::lround(cov * 255.0f);
+                // Subtle top-left highlight for tactile Saturn button depth
+                const float hl = std::clamp(1.0f - (dy / r) * 0.08f, 0.88f, 1.0f);
+                const uint8_t s = (uint8_t)std::lround(hl * 255.0f);
+                disc[(size_t)y * kDiscSz + (size_t)x] = ((uint32_t)a << 24) | ((uint32_t)s << 16) | ((uint32_t)s << 8) | s;
+            }
         }
     }
+    circle_tex_ = make_rgba_tex(ren, kDiscSz, kDiscSz, disc);
+
+    // 2. Crisp anti-aliased circular bezel ring (128x128)
+    std::vector<uint32_t> ring((size_t)kDiscSz * kDiscSz, 0);
+    const float r_out = c - 1.5f;
+    const float r_in = r_out - 4.5f;
+    for (int y = 0; y < kDiscSz; y++) {
+        for (int x = 0; x < kDiscSz; x++) {
+            const float dx = ((float)x + 0.5f) - c;
+            const float dy = ((float)y + 0.5f) - c;
+            const float d = std::sqrt(dx * dx + dy * dy);
+            const float cov = std::min(std::clamp(r_out - d + 0.75f, 0.0f, 1.0f),
+                                       std::clamp(d - r_in + 0.75f, 0.0f, 1.0f));
+            if (cov > 0.0f) {
+                const uint8_t a = (uint8_t)std::lround(cov * 255.0f);
+                ring[(size_t)y * kDiscSz + (size_t)x] = ((uint32_t)a << 24) | 0x00FFFFFFu;
+            }
+        }
+    }
+    ring_tex_ = make_rgba_tex(ren, kDiscSz, kDiscSz, ring);
+
+    // 3. Smooth anti-aliased rounded capsule pill (128x64)
+    constexpr int kPillW = 128, kPillH = 64;
+    std::vector<uint32_t> pill((size_t)kPillW * kPillH, 0);
+    const float pr = (float)kPillH * 0.5f - 1.5f;
+    const float pcx0 = (float)kPillH * 0.5f;
+    const float pcx1 = (float)kPillW - (float)kPillH * 0.5f;
+    const float pcy = (float)kPillH * 0.5f;
+    for (int y = 0; y < kPillH; y++) {
+        for (int x = 0; x < kPillW; x++) {
+            const float fx = (float)x + 0.5f;
+            const float fy = (float)y + 0.5f;
+            const float cx_clamped = std::clamp(fx, pcx0, pcx1);
+            const float dx = fx - cx_clamped;
+            const float dy = fy - pcy;
+            const float d = std::sqrt(dx * dx + dy * dy);
+            const float cov = std::clamp(pr - d + 0.75f, 0.0f, 1.0f);
+            if (cov > 0.0f) {
+                const uint8_t a = (uint8_t)std::lround(cov * 255.0f);
+                pill[(size_t)y * kPillW + (size_t)x] = ((uint32_t)a << 24) | 0x00FFFFFFu;
+            }
+        }
+    }
+    pill_tex_ = make_rgba_tex(ren, kPillW, kPillH, pill);
+}
+
+void TouchPad::draw_filled_circle(SDL_Renderer* ren, float cx, float cy, float r,
+                                  uint8_t cr, uint8_t cg, uint8_t cb, uint8_t ca) const {
+    if (r < 1.0f || ca == 0 || !circle_tex_) return;
+    SDL_SetTextureColorMod(circle_tex_, cr, cg, cb);
+    SDL_SetTextureAlphaMod(circle_tex_, ca);
+    const SDL_FRect dst{cx - r, cy - r, r * 2.0f, r * 2.0f};
+    SDL_RenderTexture(ren, circle_tex_, nullptr, &dst);
+}
+
+void TouchPad::draw_circle_ring(SDL_Renderer* ren, float cx, float cy, float r,
+                                uint8_t cr, uint8_t cg, uint8_t cb, uint8_t ca) const {
+    if (r < 2.0f || ca == 0 || !ring_tex_) return;
+    SDL_SetTextureColorMod(ring_tex_, cr, cg, cb);
+    SDL_SetTextureAlphaMod(ring_tex_, ca);
+    const SDL_FRect dst{cx - r, cy - r, r * 2.0f, r * 2.0f};
+    SDL_RenderTexture(ren, ring_tex_, nullptr, &dst);
 }
 
 void TouchPad::draw_rounded_pill(SDL_Renderer* ren, float x, float y, float w, float h,
-                                 uint8_t cr, uint8_t cg, uint8_t cb, uint8_t ca) {
-    if (w < 2.0f || h < 2.0f || ca == 0) return;
-    SDL_SetRenderDrawColor(ren, cr, cg, cb, ca);
-    const float r = std::min(h * 0.5f, w * 0.5f);
-    const float cy = y + h * 0.5f;
-    const int hi = (int)std::ceil(h);
-    for (int dy = 0; dy < hi; dy += 2) {
-        const float py = y + (float)dy + 0.5f;
-        const float d = std::fabs(py - cy);
-        const float inset = (d > h * 0.5f - r) ? (r - std::sqrt(std::max(0.0f, r * r - (d - (h * 0.5f - r)) * (d - (h * 0.5f - r))))) : 0.0f;
-        SDL_FRect strip{x + inset, y + (float)dy, std::max(0.0f, w - inset * 2.0f), 2.0f};
-        SDL_RenderFillRect(ren, &strip);
-    }
+                                 uint8_t cr, uint8_t cg, uint8_t cb, uint8_t ca) const {
+    if (w < 2.0f || h < 2.0f || ca == 0 || !pill_tex_) return;
+    SDL_SetTextureColorMod(pill_tex_, cr, cg, cb);
+    SDL_SetTextureAlphaMod(pill_tex_, ca);
+    const SDL_FRect dst{x, y, w, h};
+    SDL_RenderTexture(ren, pill_tex_, nullptr, &dst);
 }
 
 static void draw_centered_label(SDL_Renderer* ren, float cx, float cy, const char* text, float scale,
@@ -262,6 +331,8 @@ static void draw_centered_label(SDL_Renderer* ren, float cx, float cy, const cha
 
 void TouchPad::render(SDL_Renderer* ren, int ow, int oh, bool visible, int opacity_pct) const {
     if (!visible || ow <= 0 || oh <= 0) return;
+
+    ensure_textures(ren);
 
     const float alpha_mul = std::clamp((float)opacity_pct / 100.0f, 0.15f, 1.0f);
     auto A = [&](int base) -> uint8_t {
@@ -283,7 +354,7 @@ void TouchPad::render(SDL_Renderer* ren, int ow, int oh, bool visible, int opaci
     // Outer recessed Saturn well + metallic rim
     draw_filled_circle(ren, L.dpad_cx, L.dpad_cy, L.dpad_r * 1.04f, 10, 14, 22, A(145));
     draw_filled_circle(ren, L.dpad_cx, L.dpad_cy, L.dpad_r * 0.94f, 24, 30, 44, A(165));
-    draw_circle_ring(ren, L.dpad_cx, L.dpad_cy, L.dpad_r * 1.02f, 2.5f,
+    draw_circle_ring(ren, L.dpad_cx, L.dpad_cy, L.dpad_r * 1.02f,
                      any_dir ? 75 : 95, any_dir ? 210 : 120, any_dir ? 255 : 155, A(any_dir ? 240 : 175));
 
     // Saturn floating cross ridges
@@ -341,7 +412,7 @@ void TouchPad::render(SDL_Renderer* ren, int ow, int oh, bool visible, int opaci
                                (uint8_t)(b.cr / 5 + 18), (uint8_t)(b.cg / 5 + 22), (uint8_t)(b.cb / 5 + 30), A(175));
         }
         // Colored Saturn bezel ring
-        draw_circle_ring(ren, b.cx, b.cy, r * 0.98f, down ? 3.0f : 2.2f,
+        draw_circle_ring(ren, b.cx, b.cy, r * 0.98f,
                          b.cr, b.cg, b.cb, A(down ? 255 : 215));
         const float lsc = std::max(1.0f, r / 18.0f);
         draw_centered_label(ren, b.cx, b.cy, b.label, lsc,
@@ -359,8 +430,8 @@ void TouchPad::render(SDL_Renderer* ren, int ow, int oh, bool visible, int opaci
         }
         // Top & bottom border highlight
         SDL_SetRenderDrawColor(ren, p.cr, p.cg, p.cb, A(down ? 255 : 195));
-        SDL_FRect top{p.x + 6.0f, p.y, std::max(0.0f, p.w - 12.0f), 2.0f};
-        SDL_FRect bot{p.x + 6.0f, p.y + p.h - 2.0f, std::max(0.0f, p.w - 12.0f), 2.0f};
+        SDL_FRect top{p.x + p.h * 0.35f, p.y, std::max(0.0f, p.w - p.h * 0.70f), 2.0f};
+        SDL_FRect bot{p.x + p.h * 0.35f, p.y + p.h - 2.0f, std::max(0.0f, p.w - p.h * 0.70f), 2.0f};
         SDL_RenderFillRect(ren, &top);
         SDL_RenderFillRect(ren, &bot);
 

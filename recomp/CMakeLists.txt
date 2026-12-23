@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(BusterGearRecomp VERSION 0.0.5 LANGUAGES C CXX)
+project(BusterGearRecomp VERSION 0.0.6 LANGUAGES C CXX)
 
 # Native PC recompilation of Hyper Duel (Sega Saturn, Japan T-1809G), built on the
 # BusterGear decompilation in ../src.
@@ -100,6 +100,10 @@ find_package(Threads REQUIRED)
 target_include_directories(fhmachine PUBLIC src/machine)
 target_link_libraries(fhmachine PUBLIC fhdisc musashi Threads::Threads)
 target_compile_options(fhmachine PRIVATE -Wall -Wextra)
+if(ANDROID)
+  target_compile_options(fhmachine PRIVATE -O3 -fomit-frame-pointer)
+  target_compile_options(musashi PRIVATE -O3 -fomit-frame-pointer)
+endif()
 
 # Native code (phase 3): the boot program recompiled to C at build time from YOUR disc.
 # Nothing derived from the game is committed; without FH_DISC everything is interpreted.

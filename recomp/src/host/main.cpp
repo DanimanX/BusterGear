@@ -610,10 +610,12 @@ static int bezel_preview(int argc, char** argv, const char* out_bmp) {
     Frame fr;
     if (!fr.bezel.load(asset_dirs(argv[0]), "bustergear_16x9")) std::fprintf(stderr, "bezel artwork not found\n");
     fr.draw(r, ow, oh, st, tel, t);
-    if (with_touch) { TouchPad tp; tp.render(r, ow, oh, true, st.touch_opacity); }
+    TouchPad tp;
+    if (with_touch) { tp.render(r, ow, oh, true, st.touch_opacity); }
     if (with_menu) { MenuUI m; m.tab = menu_tab; m.sel = menu_sel; m.render(r, ow, oh, st, FH_VERSION); }
     int rc = 1;
     if (SDL_Surface* sf = SDL_RenderReadPixels(r, nullptr)) { rc = SDL_SaveBMP(sf, out_bmp) ? 0 : 1; SDL_DestroySurface(sf); }
+    tp.release();
     fr.release();
     SDL_DestroyRenderer(r);
     SDL_DestroyWindow(w);
@@ -801,9 +803,9 @@ int main(int argc, char** argv) {
     ren = create_renderer(win, st.renderer, &gpu_dev);
     if (!ren) { std::fprintf(stderr, "renderer: %s\n", SDL_GetError()); return 1; }
 #endif
-    /* Software video on handhelds (RG_SDL2) paces via frames_due(); disabling VSync avoids
-     * snapping 45-55 fps down to 30/20 fps on 60 Hz panels. */
-#ifdef RG_SDL2
+    /* Software video on handhelds (RG_SDL2) and Android paces via frames_due(); disabling VSync
+     * avoids snapping 45-58 fps down to 30 fps (Android SurfaceFlinger still prevents tearing). */
+#if defined(RG_SDL2) || defined(__ANDROID__)
     if (win) SDL_SetRenderVSync(ren, 0);
 #else
     SDL_SetRenderVSync(ren, benchmark ? 0 : 1);
@@ -841,8 +843,8 @@ int main(int argc, char** argv) {
     int av_qmin = 1 << 30, av_qmax = 0;
     double av_rmin = 10.0, av_rmax = 0.0;
     constexpr int kBytesPerSec = 44100 * 4;
-#ifdef RG_SDL2
-    constexpr int kAudioCenter = kBytesPerSec * 85 / 1000;                 // 85 ms handheld cushion
+#if defined(RG_SDL2) || defined(__ANDROID__)
+    constexpr int kAudioCenter = kBytesPerSec * 85 / 1000;                 // 85 ms handheld/mobile cushion
     constexpr int kAudioTarget = kBytesPerSec * 105 / 1000;                // 105 ms pacing ceiling
     constexpr int kAudioUrgent = kBytesPerSec * 18 / 1000;                 // 18 ms catch-up threshold
     constexpr int kAudioDropMax = kBytesPerSec * 220 / 1000;               // 220 ms hard latency cap
@@ -887,7 +889,7 @@ int main(int argc, char** argv) {
         // - Below 58 ms (sustained FPS dip 45-58 FPS), smoothly slow down (down to 0.72x) to prevent underruns.
         // - Above 122 ms, gently speed up (up to 1.05x) to keep audio latency tight.
         if (!benchmark) {
-#ifdef RG_SDL2
+#if defined(RG_SDL2) || defined(__ANDROID__)
             constexpr double kAudioLow  = (double)(kBytesPerSec * 58 / 1000);
             constexpr double kAudioHigh = (double)(kBytesPerSec * 122 / 1000);
 #else
@@ -951,8 +953,8 @@ int main(int argc, char** argv) {
     // are heavy so minor dips stay smooth while adaptive resampling prevents underruns.
     auto prefill_audio = [&]() {
         if (!audio) return;
-#ifdef RG_SDL2
-        static const int16_t silence[735 * 2 * 5] = {};                    // ~83 ms handheld cushion
+#if defined(RG_SDL2) || defined(__ANDROID__)
+        static const int16_t silence[735 * 2 * 5] = {};                    // ~83 ms handheld/mobile cushion
 #else
         static const int16_t silence[735 * 2 * 3] = {};                    // ~50 ms low-latency desktop cushion
 #endif
@@ -972,7 +974,7 @@ int main(int argc, char** argv) {
         if (benchmark) return 1;
         if (audio) {
             const int q = SDL_GetAudioStreamQueued(audio);
-#ifdef RG_SDL2
+#if defined(RG_SDL2) || defined(__ANDROID__)
             if (q < kAudioUrgent && emu_ms_ema < 13.5) return 2;
             return q < kAudioTarget ? 1 : 0;
 #else
@@ -1086,7 +1088,7 @@ int main(int argc, char** argv) {
     long rec_n = 0;                            // --record-fps: pictures written so far
 
     bool menu_was = false;
-#ifndef RG_SDL2
+#if !defined(RG_SDL2) && !defined(__ANDROID__)
     Uint64 last_pres_end = 0;
     double period_ms_ema = 16.67;
     double work_ms_ema = 2.5;
@@ -1136,13 +1138,10 @@ int main(int argc, char** argv) {
     };
 #endif
     while (running) {
-#ifdef __ANDROID__
-#include <jni.h>
-#endif
 #ifdef __SWITCH__
         if (!appletMainLoop()) { running = false; break; }
 #endif
-#ifndef RG_SDL2
+#if !defined(RG_SDL2) && !defined(__ANDROID__)
         /* Adaptive Just-In-Time frame delay on 60 Hz desktop displays: wait after VBlank
          * before polling input and running the fast (~2 ms) frame so keyboard/gamepad state
          * is sampled ~8-10 ms closer to the next scanout without risking a missed VBlank. */
@@ -1280,7 +1279,8 @@ int main(int argc, char** argv) {
             continue;
         }
         for (int k = 0; k < due && running; k++) {
-            const uint16_t padw = read_pad_port(pads, st, 0);
+            const uint16_t tmask = touch_pad.active_mask(cur_ow, cur_oh, st.touch_controls && !menu);
+            const uint16_t padw = (uint16_t)(read_pad_port(pads, st, 0) & (uint16_t)~tmask);
             const bool hp1 = pads.size() >= 2;
             const uint16_t pad1 = hp1 ? read_pad_port(pads, st, 1) : 0xFFFF;
             if (k == 0) {
@@ -1346,12 +1346,19 @@ int main(int argc, char** argv) {
         }
         // Kick next frame asynchronously before fr.draw + SDL_RenderPresent!
         if (running && !menu && (max_frames < 0 || emu_frames + 1 <= max_frames)) {
-            const uint16_t np0 = read_pad_port(pads, st, 0);
+            const uint16_t ntmask = touch_pad.active_mask(cur_ow, cur_oh, st.touch_controls && !menu);
+            const uint16_t np0 = (uint16_t)(read_pad_port(pads, st, 0) & (uint16_t)~ntmask);
             const bool nhp1 = pads.size() >= 2;
             const uint16_t np1 = nhp1 ? read_pad_port(pads, st, 1) : 0xFFFF;
             emu_kick(np0, nhp1, np1);
         }
 #else
+#ifdef __ANDROID__
+        if (due == 0 && !menu && !benchmark && !rec_dir) {
+            SDL_Delay(1);
+            continue;
+        }
+#endif
         for (int k = 0; k < due && running; k++) {
             const uint16_t tmask = touch_pad.active_mask(cur_ow, cur_oh, st.touch_controls && !menu);
             const uint16_t padw = (uint16_t)(read_pad_port(pads, st, 0) & (uint16_t)~tmask);
@@ -1499,7 +1506,7 @@ int main(int argc, char** argv) {
 #endif
         const Uint64 tp1 = SDL_GetTicksNS();
         t_pres_ns = tp1 - tp0;
-#ifndef RG_SDL2
+#if !defined(RG_SDL2) && !defined(__ANDROID__)
         if (last_pres_end > 0) {
             const double p_ms = (double)(tp1 - last_pres_end) / 1e6;
             if (p_ms >= 5.0 && p_ms <= 40.0) period_ms_ema += 0.10 * (p_ms - period_ms_ema);
@@ -1562,6 +1569,7 @@ int main(int argc, char** argv) {
 #endif
     if (audio) SDL_DestroyAudioStream(audio);
     for (SDL_Gamepad* g : pads) SDL_CloseGamepad(g);
+    touch_pad.release();
     fr.release();
     SDL_DestroyRenderer(ren);
 #if defined(__SWITCH__) && defined(FH_SWITCH_VULKAN)

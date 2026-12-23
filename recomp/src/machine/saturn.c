@@ -224,7 +224,11 @@ void saturn_run_frame(saturn_t *s)
 {
     const int lines = 263;
     const int64_t cpl = s->cycles_per_line;
-#if (defined(__aarch64__) || defined(__arm__)) && !defined(__ANDROID__)
+#if defined(__ANDROID__)
+    /* Full SH-2 cycle budget for native AOT; CI interpreter builds (no FH_DISC) use the 60%
+     * handheld budget so mid-range phones still hit smooth 60 FPS without audio breakup. */
+    const int64_t sh2_cpl = s->msh2.native_run ? cpl : (cpl * 3) / 5;
+#elif defined(__aarch64__) || defined(__arm__)
     const int64_t sh2_cpl = (cpl * 3) / 5;
 #else
     const int64_t sh2_cpl = cpl;

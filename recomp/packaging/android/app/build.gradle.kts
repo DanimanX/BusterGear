@@ -2,8 +2,8 @@ plugins {
     id("com.android.application")
 }
 
-val fhVersionName = (project.findProperty("fhVersionName") as String?) ?: "0.0.5"
-val fhVersionCode = ((project.findProperty("fhVersionCode") as String?) ?: "5").toInt()
+val fhVersionName = (project.findProperty("fhVersionName") as String?) ?: "0.0.6"
+val fhVersionCode = ((project.findProperty("fhVersionCode") as String?) ?: "6").toInt()
 val fhSdl3Src = (project.findProperty("fhSdl3Src") as String?)
     ?: System.getenv("FH_SDL3_SRC")
     ?: file("../../build-android/SDL3-3.4.0").absolutePath
@@ -40,6 +40,7 @@ android {
             cmake {
                 val args = mutableListOf(
                     "-DANDROID_STL=c++_shared",
+                    "-DCMAKE_BUILD_TYPE=Release",
                     "-DFH_PACKAGE=ON",
                     "-DFH_SDL3_SRC=$fhSdl3Src"
                 )
@@ -47,6 +48,8 @@ android {
                     args += "-DFH_DISC=$fhDisc"
                 }
                 arguments += args
+                cFlags += listOf("-O3", "-DNDEBUG", "-fomit-frame-pointer")
+                cppFlags += listOf("-O3", "-DNDEBUG", "-fomit-frame-pointer")
                 targets += listOf("SDL3-shared", "bustergear")
             }
         }
