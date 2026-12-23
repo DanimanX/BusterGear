@@ -6,11 +6,11 @@
 
 int MenuUI::item_count(int t) const {
     switch (t) {
-    case 0: return 8;   // VIDEO: HD textures, scale, FMV upscale, aspect, filter, subtitles, fullscreen, FPS
-    case 1: return 5;   // AUDIO: audio language, engine, volume, boost, CD music
-    case 2: return 4;   // BEZEL: bezel, animation, HP gems, scanlines
+    case 0: return 7;   // VIDEO: HD textures, scale, FMV upscale, aspect, filter, fullscreen, FPS
+    case 1: return 4;   // AUDIO: engine, volume, boost, CD music
+    case 2: return 4;   // BEZEL: bezel, animation, telemetry, scanlines
     case 3: return SB_COUNT + 3;   // INPUT: touch pad toggle, opacity, one row per Saturn button, reset bindings
-    case 4: return 5;   // SYSTEM: text language, fast CD, save & resume, defaults, quit
+    case 4: return 4;   // SYSTEM: fast CD, save & resume, defaults, quit
     default: return 1;
     }
 }
@@ -43,15 +43,13 @@ MenuAction MenuUI::handle_key(SDL_Keycode k, Settings& st) {
         else if (sel == 2) st.fmv_upscale = !st.fmv_upscale;
         else if (sel == 3) st.aspect = (st.aspect + step + 4) % 4;
         else if (sel == 4) st.linear = !st.linear;
-        else if (sel == 5) { st.subtitles = !st.subtitles; act.machine_changed = true; }
-        else if (sel == 6) { st.fullscreen = !st.fullscreen; act.toggle_fullscreen = true; }
-        else if (sel == 7) st.show_fps = !st.show_fps;
+        else if (sel == 5) { st.fullscreen = !st.fullscreen; act.toggle_fullscreen = true; }
+        else if (sel == 6) st.show_fps = !st.show_fps;
     } else if (tab == 1) {
-        if (sel == 0) { st.audio_lang = (st.audio_lang + step + 2) % 2; act.machine_changed = true; }
-        else if (sel == 1) st.audio_remaster = !st.audio_remaster;
-        else if (sel == 2) st.volume = SDL_clamp(st.volume + (enter ? 0 : step * 10), 0, 100);
-        else if (sel == 3) st.boost_db = SDL_clamp(st.boost_db + (enter ? 0 : step * 3), 0, 24);
-        else if (sel == 4) { st.cdda_replace = !st.cdda_replace; act.machine_changed = true; }
+        if (sel == 0) st.audio_remaster = !st.audio_remaster;
+        else if (sel == 1) st.volume = SDL_clamp(st.volume + (enter ? 0 : step * 10), 0, 100);
+        else if (sel == 2) st.boost_db = SDL_clamp(st.boost_db + (enter ? 0 : step * 3), 0, 24);
+        else if (sel == 3) { st.cdda_replace = !st.cdda_replace; act.machine_changed = true; }
     } else if (tab == 2) {
         if (sel == 0) st.bezel = !st.bezel;
         else if (sel == 1) st.bezel_anim = !st.bezel_anim;
@@ -63,11 +61,10 @@ MenuAction MenuUI::handle_key(SDL_Keycode k, Settings& st) {
         else if (enter && sel >= 2 && sel < SB_COUNT + 2) capture = sel - 2;
         else if (enter && sel == SB_COUNT + 2) st.reset_bindings();
     } else if (tab == 4) {
-        if (sel == 0) { st.text_lang = (st.text_lang + step + 2) % 2; act.machine_changed = true; }
-        else if (sel == 1) { st.fast_cd = !st.fast_cd; act.machine_changed = true; }
-        else if (sel == 2 && enter) { st.save("settings.ini"); act.close_menu = true; }
-        else if (sel == 3 && enter) { st.reset_defaults(); act.video_changed = true; act.machine_changed = true; }
-        else if (sel == 4 && enter) { st.save("settings.ini"); act.quit_app = true; }
+        if (sel == 0) { st.fast_cd = !st.fast_cd; act.machine_changed = true; }
+        else if (sel == 1 && enter) { st.save("settings.ini"); act.close_menu = true; }
+        else if (sel == 2 && enter) { st.reset_defaults(); act.video_changed = true; act.machine_changed = true; }
+        else if (sel == 3 && enter) { st.save("settings.ini"); act.quit_app = true; }
     }
     return act;
 }
@@ -110,7 +107,7 @@ MenuAction MenuUI::handle_tap(float nx, float ny, int ow, int oh, Settings& st) 
         capture = -1;
         // Left third decreases/steps back; right two-thirds toggles/increases/activates
         const bool left_side = (lx < px + pw * 0.38f);
-        if (tab == 1 && (sel == 2 || sel == 3)) return handle_key(left_side ? SDLK_LEFT : SDLK_RIGHT, st);
+        if (tab == 1 && (sel == 1 || sel == 2)) return handle_key(left_side ? SDLK_LEFT : SDLK_RIGHT, st);
         if (tab == kInputTab && sel == 1) return handle_key(left_side ? SDLK_LEFT : SDLK_RIGHT, st);
         return handle_key(SDLK_RETURN, st);
     }
@@ -173,8 +170,6 @@ void MenuUI::render(SDL_Renderer* ren, int ow, int oh, const Settings& st, const
 
     static const char* const kAspects[] = {"4:3 Original", "Integer", "Full Screen", "16:9 Widescreen"};
     static const char* const kScan[] = {"Off", "Subtle", "Strong"};
-    static const char* const kAudioLang[] = {"Japanese", "English"};
-    static const char* const kTextLang[] = {"English", "Japanese"};
     char lines[SB_COUNT + 3][72];
     const char* help = "";
     const char* const kTabHelp = "Left/Right or Q/E (L1/R1) to switch tabs";
@@ -187,25 +182,22 @@ void MenuUI::render(SDL_Renderer* ren, int ow, int oh, const Settings& st, const
         std::snprintf(lines[2], 72, "FMV Upscale       < %s >", st.fmv_upscale ? "On" : "Off");
         std::snprintf(lines[3], 72, "Aspect Ratio      < %s >", kAspects[st.aspect]);
         std::snprintf(lines[4], 72, "Texture Filter    < %s >", st.linear ? "Bilinear" : "Nearest");
-        std::snprintf(lines[5], 72, "Subtitles         < %s >", st.subtitles ? "On" : "Off");
-        std::snprintf(lines[6], 72, "Fullscreen        < %s >", st.fullscreen ? "On" : "Off");
-        std::snprintf(lines[7], 72, "FPS Overlay       < %s >", st.show_fps ? "On" : "Off");
-        static const char* const kHelp[8] = {
+        std::snprintf(lines[5], 72, "Fullscreen        < %s >", st.fullscreen ? "On" : "Off");
+        std::snprintf(lines[6], 72, "FPS Overlay       < %s >", st.show_fps ? "On" : "Off");
+        static const char* const kHelp[7] = {
             "xBR & textures/ PNG replacement packs", "VDP1/VDP2 redrawn at 1x-8x (GPU video)",
             "Smooth the movies at 2x and above", "Full Screen fills display (bezel off)",
-            "Output texture sampling", "Show subtitles during voiced FMVs",
-            "Toggle fullscreen (F11)", "Show fps and the GPU backend"};
+            "Output texture sampling", "Toggle fullscreen (F11)",
+            "Show fps and the GPU backend"};
         help = sel >= 0 ? kHelp[sel] : kTabHelp;
     } else if (tab == 1) {
-        std::snprintf(lines[0], 72, "Audio Language    < %s >", kAudioLang[st.audio_lang]);
-        std::snprintf(lines[1], 72, "Audio Engine      < %s >", st.audio_remaster ? "REMASTER (DSP)" : "Original (SCSP)");
-        std::snprintf(lines[2], 72, "Master Volume     < %d%% >", st.volume);
-        std::snprintf(lines[3], 72, "Audio Boost       < +%d dB >", st.boost_db);
-        std::snprintf(lines[4], 72, "CD Music          < %s >", st.cdda_replace ? "Replacement" : "Disc");
-        static const char* const kHelp[5] = {
-            "Voice/FMV audio: Japanese (default) or English", "Original SCSP mix or Remaster DSP",
-            "Master output volume", "Gain before the soft limiter",
-            "Use music/trackNN.flac|ogg|wav if present"};
+        std::snprintf(lines[0], 72, "Audio Engine      < %s >", st.audio_remaster ? "REMASTER (DSP)" : "Original (SCSP)");
+        std::snprintf(lines[1], 72, "Master Volume     < %d%% >", st.volume);
+        std::snprintf(lines[2], 72, "Audio Boost       < +%d dB >", st.boost_db);
+        std::snprintf(lines[3], 72, "CD Music          < %s >", st.cdda_replace ? "Replacement" : "Disc");
+        static const char* const kHelp[4] = {
+            "Original SCSP mix or Remaster DSP", "Master output volume",
+            "Gain before the soft limiter", "Use music/trackNN.flac|ogg|wav if present"};
         help = sel >= 0 ? kHelp[sel] : kTabHelp;
     } else if (tab == 2) {
         std::snprintf(lines[0], 72, "16:9 Bezel        < %s >", st.bezel ? "On" : "Off");
@@ -231,15 +223,13 @@ void MenuUI::render(SDL_Renderer* ren, int ow, int oh, const Settings& st, const
              : sel == SB_COUNT + 2 ? "Back to the default keys and buttons"
              : sel >= 2 ? "Enter/South, then the new key or button" : kTabHelp;
     } else {
-        std::snprintf(lines[0], 72, "Text & Subtitles  < %s >", kTextLang[st.text_lang]);
-        std::snprintf(lines[1], 72, "Fast CD Loading   < %s >", st.fast_cd ? "On" : "Off (original)");
-        std::snprintf(lines[2], 72, "Save Settings & Resume");
-        std::snprintf(lines[3], 72, "Reset Defaults");
-        std::snprintf(lines[4], 72, "Quit");
-        static const char* const kHelp[5] = {
-            "Text/subtitle language: English (default) or Japanese", "Serve disc reads instantly",
-            "Write settings.ini and resume", "Restore default settings",
-            "Save settings and exit"};
+        std::snprintf(lines[0], 72, "Fast CD Loading   < %s >", st.fast_cd ? "On" : "Off (original)");
+        std::snprintf(lines[1], 72, "Save Settings & Resume");
+        std::snprintf(lines[2], 72, "Reset Defaults");
+        std::snprintf(lines[3], 72, "Quit");
+        static const char* const kHelp[4] = {
+            "Serve disc reads instantly", "Write settings.ini and resume",
+            "Restore default settings", "Save settings and exit"};
         help = sel >= 0 ? kHelp[sel] : kTabHelp;
     }
 
